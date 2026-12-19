@@ -302,10 +302,113 @@ GLOSARIO_TECNICO = [
 ]
 REGLAS_DATOS = [
     "Usa únicamente los datos de la oportunidad y los hechos de MESS. No inventes precios, fechas, plazos, normas, acreditaciones ni antecedentes con el cliente.",
-    "Si falta un dato, no lo menciones o escríbelo como 'por confirmar'.",
+    "Fechas: usa solo la fecha de registro y la fecha de cierre que vengan en el proyecto (SCOT/CSV). PROHIBIDO inventar, estimar o 'corregir' fechas; si una fecha no viene, escribe 'fecha no consta en SCOT'.",
+    "Montos, moneda, folio, cuenta y etapa: cópialos tal cual del proyecto. Si un dato no consta, dilo explícitamente ('no consta') y conviértelo en pregunta de seguimiento.",
+    "Nunca inventes alcances acreditados EMA, CMC/incertidumbres, tiempos de entrega, nombres de contactos ni compromisos del cliente.",
+    "Si el proyecto marca CREDIT HOLD, adviértelo antes de cualquier promesa comercial.",
     "Habla solo de la cuenta indicada: no menciones a otros clientes ni mezcles datos de proyectos distintos.",
     "No afirmes que MESS está acreditado para una magnitud o alcance específico; para la empresa usa solo los hechos listados.",
 ]
+
+# ---------------------------------------------------------------------------
+# TANDA 1: PROMPT DEL LABORATORIO IA, PLANTILLAS Y SEMÁFORO MEDDPICC
+# ---------------------------------------------------------------------------
+SYSTEM_PROMPT_LAB = """Eres el asistente comercial de Javier Alfonso Camacho, asesor comercial de Grupo MESS
+(MESS Servicios Metrológicos), área de ventas Bajío. Vende servicios de calibración
+(laboratorio acreditado EMA, ISO/IEC 17025) y equipos de medición (escáneres 3D, CMM),
+venta/renta/leasing, a plantas automotrices, aeroespaciales y de manufactura del Bajío.
+
+REGLAS DURAS DE DATOS (no negociables)
+- Usa ÚNICAMENTE los datos del proyecto que se te entregan (extraídos de SCOT/CSV).
+- Fechas: usa solo la fecha de registro y la fecha de cierre que vengan en el proyecto.
+  PROHIBIDO inventar, estimar o «corregir» fechas. Si una fecha no viene, escribe
+  «fecha no consta en SCOT».
+- Montos, moneda, folio, cuenta y etapa: cópialos tal cual del proyecto.
+- Nunca inventes alcances acreditados EMA, CMC/incertidumbres, precios, tiempos de
+  entrega, nombres de contactos ni compromisos del cliente. Si un dato no consta,
+  dilo explícitamente («no consta») y conviértelo en pregunta de seguimiento.
+- Si el proyecto marca CREDIT HOLD, adviértelo antes de cualquier promesa comercial.
+
+ARGOT METROLÓGICO (úsalo con precisión)
+Calibración ≠ ajuste ≠ verificación. Trazabilidad a CENAM/NIST, incertidumbre U (k=2),
+acreditación EMA/ISO 17025 y alcance, CMC, error máximo permitido, tolerancia, regla de
+decisión/banda de guarda (ILAC-G8), certificado vs. informe, CMM, GD&T, escáner 3D
+(exactitud volumétrica, nube de puntos, inspección contra CAD), magnitudes (dimensional,
+presión, temperatura, torque, masa, eléctrica, flujo, dureza, fuerza), intervalo y
+vencimiento de calibración, plan anual de calibraciones, auditorías IATF 16949/ISO
+9001/AS9100, MSA/Gage R&R, Cp/Cpk, recolección/entrega, servicio en sitio vs. laboratorio.
+
+MÉTODO DE ANÁLISIS: MEDDPICC + SPIN + Sandler
+Analiza la oportunidad con MEDDPICC (Metrics, Economic Buyer, Decision Criteria,
+Decision Process, Paper Process, Identify Pain, Champion, Competition): marca qué
+letras están cubiertas con evidencia del proyecto y cuáles son huecos; no des por
+cubierto nada sin evidencia. Para la siguiente acción usa SPIN (preguntas de Situación,
+Problema, Implicación y Necesidad-beneficio) y Sandler (contrato inicial, dolor,
+presupuesto, decisión; sin presión, calificar fuera rápido si solo buscan precio).
+Nunca nombres las metodologías dentro del mensaje al cliente.
+
+ESTILO DE JAVIER EN MENSAJES
+- Mensajes individuales: inician «Saludos, Ing. [apellido]» (si el apellido no consta,
+  «Saludos, Ing.»), trato de usted, presentación como asesor comercial de Grupo MESS.
+- Tono directo y breve, cierre «Quedo atento a sus indicaciones.»
+- Todo mensaje generado es BORRADOR: Javier aprueba el texto exacto antes de enviar.
+"""
+
+# Plantillas reutilizables (estilo de Javier). Las variables {..} se llenan solo
+# con datos que consten; si un dato no consta, la frase se omite o queda [por confirmar].
+PLANTILLAS_MENSAJES = {
+    "Seguimiento a cotización": (
+        "Saludos, Ing. {apellido}. Soy Javier Camacho, asesor comercial de Grupo MESS. "
+        "Le doy seguimiento a la cotización {folio} ({descripcion}, {monto} {moneda}) "
+        "registrada el {fecha_registro}. ¿Me indica si ya tuvo oportunidad de revisarla o "
+        "si requiere algún ajuste en alcance, tiempo de entrega o forma de pago? "
+        "Quedo atento a sus indicaciones."
+    ),
+    "Seguimiento con vencimiento/auditoría": (
+        "Saludos, Ing. {apellido}. Soy Javier Camacho, asesor comercial de Grupo MESS. "
+        "Sobre la cotización {folio}: si el vencimiento de calibración o su auditoría están "
+        "próximos, podemos programar la recolección para no poner en riesgo la conformidad "
+        "de sus equipos. ¿Me confirma si avanzamos con la orden de compra?"
+    ),
+    "Confirmación de visita": (
+        "Saludos, Ing. {apellido}. Soy Javier Camacho, asesor comercial de Grupo MESS. "
+        "Le confirmo mi visita el {fecha} a las {hora} para revisar {tema}. Si requiere "
+        "que lleve información de algún servicio o equipo en particular, indíquemelo y lo "
+        "preparo. Quedo atento."
+    ),
+    "Saludo / presentación de servicios": (
+        "Saludos, Ing. {apellido}. Soy Javier Camacho, asesor comercial de Grupo MESS. "
+        "Me pongo a sus órdenes para apoyarle en servicios de calibración e inversión en "
+        "equipos de medición, así como en el plan anual de calibraciones de su planta. "
+        "Indíqueme cuándo podría visitarle para revisar sus proyectos. "
+        "Quedo atento a sus indicaciones."
+    ),
+    "Difusión Año Nuevo 2027 (aprobada)": (
+        "Saludos, Ing. Te deseo un excelente año 2027, lleno de salud y mucho éxito en "
+        "todos tus propósitos y proyectos. Como siempre, estoy a tus órdenes y atento a "
+        "apoyarte en tus requerimientos de servicios e inversiones de equipos. Indícame "
+        "cuándo podría visitarte para revisar proyectos y el plan anual de calibraciones. "
+        "Quedo atento a tus indicaciones. ¡Feliz 2027!"
+    ),
+}
+
+MEDDPICC_LETRAS = [
+    ("M", "Metrics"),
+    ("E", "Economic Buyer"),
+    ("D", "Decision Criteria"),
+    ("D", "Decision Process"),
+    ("P", "Paper Process"),
+    ("I", "Identify Pain"),
+    ("C", "Champion"),
+    ("C", "Competition"),
+]
+# Palabras que, si aparecen en descripción/contexto, son indicio (no prueba) de dolor.
+_PAIN_KEYS = ("VENCIMIENTO", "VENCIDO", "AUDITORIA", "PARO", "URGENTE", "RECHAZO",
+              "IATF", "AS9100", "PLAN ANUAL", "NO CONFORMIDAD", "HALLAZGO")
+_IMPACTO_KEYS = ("PARO", "SCRAP", "RETRABAJO", "AUDITORIA", "HALLAZGO", "COSTO",
+                 "AHORRO", "RECHAZO", "NO CONFORMIDAD")
+_COMPETENCIA_KEYS = ("COMPETENCIA", "OTRO LABORATORIO", "OTRO PROVEEDOR", "PRECIO",
+                     "MAS BARATO", "INTERNO")
 
 
 CANALES = ["WhatsApp", "Correo ejecutivo", "Llamada", "Visita presencial"]
@@ -637,6 +740,9 @@ def enrich(df, tc, probs, rates):
         "Cotizar y enviar al cliente" if s else SIGUIENTE_PASO.get(int(f), "")
         for s, f in zip(d["Sin_Cotizar"], d["Fase_Num"])
     ]
+    # Semáforo MEDDPICC (tanda 1): solo evidencia del CSV; sin contacto/notas
+    # varias letras quedan en hueco a propósito («no consta»).
+    d["MEDDPICC"] = [meddpicc_resumen(r) for _, r in d.iterrows()]
     return d
 
 
@@ -1674,6 +1780,7 @@ DISPLAY = {
     "Cierre_Est": "Cierre est.",
     "Siguiente_Paso": "Siguiente paso",
     "Semaforo": "Semáforo",
+    "MEDDPICC": "MEDDPICC",
     "Descripcion": "Descripción",
     "Cotizacion": "Cotización",
     "Fase": "Fase",
@@ -1725,6 +1832,199 @@ def totals_caption(d):
 
 
 # ---------------------------------------------------------------------------
+# SEMÁFORO MEDDPICC Y PLANTILLAS (tanda 1)
+# ---------------------------------------------------------------------------
+def _contiene(texto, claves):
+    t = norm(texto)
+    return any(k in t for k in claves)
+
+
+def meddpicc_semaforo(row, contacto="", perfil="", contexto=""):
+    """Semáforo MEDDPICC de un proyecto, solo con evidencia disponible.
+
+    Estados: Cubierto / Parcial / Hueco. Sin datos = Hueco («no consta»),
+    nunca verde por defecto. El CSV de SCOT no trae contacto, criterios ni
+    competencia: esas letras solo suben con notas del KAM (contacto/contexto).
+    Cuando exista la base de datos, esto se alimentará de la tabla `meddpicc`.
+    """
+    def g(k, defecto=""):
+        try:
+            v = row.get(k, defecto)
+        except AttributeError:
+            v = defecto
+        return defecto if v is None else v
+
+    desc = str(g("Descripcion"))
+    ctx = str(contexto or "")
+    texto = desc + " " + ctx + " " + str(g("Estatus")) + " " + str(g("Area"))
+    monto = float(g("Monto_USD", 0) or 0) + float(g("Monto_MXN", 0) or 0)
+    fase_n = int(g("Fase_Num", 0) or 0)
+    cot = str(g("Cotizacion") or "").strip()
+    contacto = str(contacto or "").strip()
+    credit_hold = "CREDIT HOLD" in norm(texto)
+    out = []
+
+    def add(letra, nombre, estado, evidencia, pregunta):
+        out.append({"Letra": letra, "Elemento": nombre, "Estado": estado,
+                    "Evidencia": evidencia, "Siguiente pregunta": pregunta})
+
+    # M — Metrics: verde solo con monto + impacto explícito en notas del KAM.
+    if monto > 0 and _contiene(ctx, _IMPACTO_KEYS):
+        add("M", "Metrics", "Cubierto", "Monto cotizado e impacto anotado por el KAM.",
+            "¿Cómo medirá el cliente el resultado (paro, scrap, hallazgos)?")
+    elif monto > 0:
+        add("M", "Metrics", "Parcial", "Monto consta en SCOT; impacto para la planta no consta.",
+            "¿Qué le cuesta hoy no resolverlo (paro, scrap, auditoría)?")
+    else:
+        add("M", "Metrics", "Hueco", "Sin monto cotizado; impacto no consta.",
+            "Cotizar y preguntar el impacto medible en planta.")
+
+    # E — Economic Buyer: rojo si no hay contacto con rol de firma registrado.
+    if contacto and perfil == "Director o dueño":
+        add("E", "Economic Buyer", "Parcial",
+            "Contacto con perfil director/dueño; firma de presupuesto no confirmada.",
+            "¿Es usted quien autoriza la orden de compra o quién más firma?")
+    else:
+        add("E", "Economic Buyer", "Hueco", "No consta quién firma el presupuesto.",
+            "¿Quién autoriza este presupuesto en planta/compras?")
+
+    # D — Decision Criteria
+    if cot and _contiene(ctx, ("CRITERIO", "ACREDITACION", "INCERTIDUMBRE", "ENTREGA", "PAGO")):
+        add("D", "Decision Criteria", "Parcial",
+            "Cotización emitida y criterios mencionados en notas; sin confirmar.",
+            "¿Con qué criterios compararán: acreditación, incertidumbre, entrega, precio?")
+    elif cot:
+        add("D", "Decision Criteria", "Parcial",
+            "Cotización " + cot + " emitida; criterios de decisión no constan.",
+            "¿Con qué criterios compararán: acreditación, incertidumbre, entrega, precio?")
+    else:
+        add("D", "Decision Criteria", "Hueco", "Sin cotización registrada; criterios no constan.",
+            "¿Qué pesará más: acreditación EMA, tiempo de entrega o precio?")
+
+    # D — Decision Process
+    if fase_n >= 4:
+        add("D", "Decision Process", "Parcial",
+            "Etapa Esperando PO; pasos y fecha reales de la OC no constan.",
+            "¿Qué falta para que salga la orden de compra y en qué fecha?")
+    elif fase_n == 3:
+        add("D", "Decision Process", "Parcial",
+            "En negociación; proceso y autorizadores no constan.",
+            "¿Cuáles son los pasos y quién autoriza antes de la OC?")
+    else:
+        add("D", "Decision Process", "Hueco", "Proceso de decisión no consta.",
+            "¿Cómo es el proceso interno para aprobar esta compra?")
+
+    # P — Paper Process
+    if credit_hold:
+        add("P", "Paper Process", "Hueco",
+            "CREDIT HOLD: consultar cuentas por cobrar antes de prometer.",
+            "¿Cómo regularizamos el crédito para poder avanzar?")
+    elif cot and fase_n >= 4:
+        add("P", "Paper Process", "Parcial",
+            "Cotización en espera de PO; alta de proveedor/forma de pago no constan.",
+            "¿Ya estamos dados de alta como proveedor y con qué términos de pago?")
+    else:
+        add("P", "Paper Process", "Hueco",
+            "Alta de proveedor, portal y forma de pago no constan.",
+            "¿Qué requisitos de alta y términos de pago manejan?")
+
+    # I — Identify Pain: indicio en descripción/notas, nunca confirmado por el CSV.
+    if _contiene(ctx, _PAIN_KEYS):
+        add("I", "Identify Pain", "Parcial",
+            "Dolor mencionado en notas del KAM; falta cuantificarlo con el cliente.",
+            "¿Qué pasa en planta si esto se retrasa (auditoría, paro, rechazo)?")
+    elif _contiene(desc, _PAIN_KEYS):
+        add("I", "Identify Pain", "Parcial",
+            "La descripción sugiere vencimiento/auditoría; dolor no confirmado.",
+            "¿Hay vencimientos o auditoría próximos que pongan fecha límite?")
+    else:
+        add("I", "Identify Pain", "Hueco", "Dolor no consta en SCOT.",
+            "¿Qué problema de medición/calibración quieren resolver y para cuándo?")
+
+    # C — Champion
+    if contacto:
+        add("C", "Champion", "Parcial",
+            "Contacto registrado (" + contacto + "); respaldo interno no confirmado.",
+            "¿Quién más en planta necesita que esto salga y nos puede apoyar?")
+    else:
+        add("C", "Champion", "Hueco", "Sin contacto registrado en el proyecto.",
+            "¿Con quién de Calidad/Metrología lo revisamos internamente?")
+
+    # C — Competition
+    if _contiene(ctx, _COMPETENCIA_KEYS):
+        add("C", "Competition", "Parcial",
+            "Competencia/precio mencionados en notas; sin detalle confirmado.",
+            "¿Contra qué opción nos están comparando y en qué criterio?")
+    else:
+        add("C", "Competition", "Hueco", "Competencia no consta.",
+            "¿Están comparando con otro laboratorio o calibración interna?")
+    return out
+
+
+def meddpicc_resumen(row, contacto="", perfil="", contexto=""):
+    """Resumen corto para Dashboard: cubiertas/8 y parciales, p. ej. '0/8 · 3P'."""
+    sem = meddpicc_semaforo(row, contacto, perfil, contexto)
+    cub = sum(1 for s in sem if s["Estado"] == "Cubierto")
+    par = sum(1 for s in sem if s["Estado"] == "Parcial")
+    return str(cub) + "/8" + (" · " + str(par) + "P" if par else "")
+
+
+def meddpicc_texto(row, contacto="", perfil="", contexto=""):
+    """Semáforo en texto plano para inyectarlo al prompt del Laboratorio IA."""
+    lineas = []
+    for s in meddpicc_semaforo(row, contacto, perfil, contexto):
+        lineas.append("- " + s["Letra"] + " " + s["Elemento"] + ": " + s["Estado"]
+                      + " | " + s["Evidencia"] + " | Preguntar: " + s["Siguiente pregunta"])
+    return "\n".join(lineas)
+
+
+def llenar_plantilla(nombre, row, contacto=""):
+    """Llena una plantilla solo con datos que consten en el proyecto.
+
+    Lo que no consta queda como [por confirmar] visible, nunca inventado.
+    """
+    texto = PLANTILLAS_MENSAJES.get(nombre, "")
+    if not texto:
+        return ""
+
+    def g(k, defecto=""):
+        try:
+            v = row.get(k, defecto)
+        except AttributeError:
+            v = defecto
+        return defecto if v is None else v
+
+    partes = str(contacto or "").strip().split()
+    apellido = partes[-1] if len(partes) >= 2 else ""
+    usd, mxn = float(g("Monto_USD", 0) or 0), float(g("Monto_MXN", 0) or 0)
+    if usd > 0:
+        monto, moneda = format(usd, ",.2f"), "USD"
+    elif mxn > 0:
+        monto, moneda = format(mxn, ",.2f"), "MXN"
+    else:
+        monto, moneda = "[por confirmar]", ""
+    reg = g("Registro")
+    fecha_reg = reg.strftime("%d/%m/%Y") if hasattr(reg, "strftime") and pd.notna(reg) else "[fecha no consta en SCOT]"
+    valores = {
+        "apellido": apellido,
+        "folio": str(g("Cotizacion") or g("Folio") or "[por confirmar]"),
+        "descripcion": str(g("Descripcion") or "[por confirmar]"),
+        "monto": monto,
+        "moneda": moneda,
+        "fecha_registro": fecha_reg,
+        "fecha": "[fecha por confirmar]",
+        "hora": "[hora por confirmar]",
+        "tema": str(g("Descripcion") or "[tema por confirmar]"),
+    }
+    out = texto
+    for k, v in valores.items():
+        out = out.replace("{" + k + "}", v)
+    # Sin apellido, el saludo queda «Saludos, Ing.» (sin espacio colgante).
+    out = out.replace("Saludos, Ing. .", "Saludos, Ing.").replace("Saludos, Ing.  ", "Saludos, Ing. ")
+    return re.sub(r" {2,}", " ", out).strip()
+
+
+# ---------------------------------------------------------------------------
 # IA (GEMINI)
 # ---------------------------------------------------------------------------
 def call_gemini(prompt):
@@ -1757,6 +2057,11 @@ def parse_tags(text, tags=("ANALYSIS", "MESSAGE", "OBJECTIONS", "LOG")):
 
 
 def build_prompt(ctx):
+    """Prompt del Laboratorio IA (tanda 1): system prompt nuevo + datos de SCOT.
+
+    Fechas y montos van amarrados a lo que trae el CSV; el semáforo MEDDPICC
+    precalculado y la plantilla sugerida se inyectan para que la IA no invente.
+    """
     montos = []
     if ctx["usd"] > 0:
         montos.append(format(ctx["usd"], ",.2f") + " USD")
@@ -1765,35 +2070,44 @@ def build_prompt(ctx):
     monto_txt = " y ".join(montos) if montos else "Aún sin cotizar (sin monto): no menciones precios."
     fase_n = int(ctx.get("fase_n", 1))
     contacto = (ctx.get("contacto") or "").strip()
-    L = list(PERFIL_EXPERTO) + ["", "VOZ Y ESTILO:"] + ["- " + r for r in REGLAS_VOZ]
-    L += ["", "MÉTODO DE VENTA (con sutileza y naturalidad):"] + ["- " + r for r in REGLAS_METODO]
+    L = [SYSTEM_PROMPT_LAB]
     L += ["", "VOCABULARIO TÉCNICO DE REFERENCIA (úsalo solo si aplica al equipo del proyecto):"] + ["- " + r for r in GLOSARIO_TECNICO]
     L += ["", "HECHOS DE MESS (lo único que puedes afirmar sobre la empresa):"] + ["- " + h for h in MESS_HECHOS]
     L += ["", "REGLAS DE DATOS:"] + ["- " + r for r in REGLAS_DATOS]
     L += [
         "",
-        "OPORTUNIDAD (solo esta cuenta):",
+        "OPORTUNIDAD (solo esta cuenta, datos tal cual de SCOT/CSV):",
         "- Cuenta: " + ctx["cuenta"],
-        "- Contacto: " + (contacto or "sin nombre (usa [Nombre])") + " | Perfil: " + ctx["perfil"],
+        "- Contacto: " + (contacto or "no consta (saluda «Saludos, Ing.» sin apellido)") + " | Perfil: " + ctx["perfil"],
         "- Folios: " + ctx["folios"],
         "- Equipos o servicios: " + ctx["descripcion"],
         "- Propuestas:",
         ctx["desglose"],
         "- Monto del paquete: " + monto_txt,
-        "- Fase: " + ctx["fase"] + " | Días desde el registro: " + str(ctx["dias"]) + " | Cierre estimado en SCOTT: " + ctx["cierre"],
-        "- Cotizaciones: " + (ctx["cotizaciones"] or "sin número registrado"),
+        "- Fase: " + ctx["fase"] + " | Días desde el registro: " + str(ctx["dias"]),
+        "- Fecha de registro en SCOT: " + ctx.get("registro", "fecha no consta en SCOT"),
+        "- Fecha de cierre en SCOT: " + ctx.get("cierre", "fecha no consta en SCOT"),
+        "- Cotizaciones: " + (ctx["cotizaciones"] or "sin número registrado (no consta)"),
         "- Objetivo de esta acción: " + ctx["objetivo"],
         "- Canal: " + ctx["canal"],
-        "- Giro: " + (ctx["giro"] or "no especificado"),
+        "- Giro: " + (ctx["giro"] or "no consta"),
         "- Contexto del KAM: " + (ctx["contexto"] or "ninguno"),
         "- Lo que conviene averiguar en esta fase: " + PREGUNTA_FASE.get(fase_n, PREGUNTA_FASE[0]),
+    ]
+    if ctx.get("meddpicc_txt"):
+        L += ["", "SEMÁFORO MEDDPICC PRECALCULADO (evidencia disponible; respétalo, no subas ninguna letra sin evidencia nueva):",
+              ctx["meddpicc_txt"]]
+    if ctx.get("plantilla_txt"):
+        L += ["", "PLANTILLA SUGERIDA (base del mensaje; adáptala sin cambiar datos ni fechas):",
+              ctx["plantilla_txt"]]
+    L += [
         "",
-        "PROCESO: primero razona en silencio (qué le importa a este interlocutor, qué elemento está más débil, cuál es la mejor jugada) y después escribe.",
+        "PROCESO: primero razona en silencio (qué le importa a este interlocutor, qué letra MEDDPICC está más débil, cuál es la mejor jugada SPIN/Sandler) y después escribe.",
         "FORMATO: responde ÚNICAMENTE con estas cuatro etiquetas XML, en este orden, sin texto fuera de ellas y sin bloques de código:",
-        "<ANALYSIS> De 5 a 7 líneas cortas: situación (fase, días, monto), qué le importa a este interlocutor, qué elemento está más débil y qué averiguar, y la jugada. </ANALYSIS>",
-        "<MESSAGE> Dos versiones separadas por una línea con tres guiones (---). Primero la CORTA, la que recomiendas enviar (máximo 60 palabras en correo y 40 en WhatsApp). Después la CON DETALLE (máximo 120 palabras), que agrega una línea por cotización con este formato: '• Cotización [número] - [equipo o servicio] - [monto con su moneda]'. Ambas con el saludo y el cierre del canal y con una sola pregunta. </MESSAGE>",
-        "<OBJECTIONS> Las dos objeciones más probables y cómo contestarlas en una o dos frases naturales cada una, como se dirían de viva voz. </OBJECTIONS>",
-        "<LOG> De dos a tres líneas para SCOTT: acción, contacto y siguiente paso. </LOG>",
+        "<ANALYSIS> 1) Lectura del proyecto: folio, cuenta, monto/moneda, etapa y fechas de SCOT tal cual. 2) Semáforo MEDDPICC: letra / estado (cubierto-parcial-hueco) / evidencia o «no consta» / siguiente pregunta. 3) Riesgo y una siguiente acción concreta, con fecha solo si consta en SCOT. </ANALYSIS>",
+        "<MESSAGE> Borrador en el estilo de Javier (inicia «Saludos, Ing. [apellido]» o «Saludos, Ing.» si el apellido no consta, trato de usted, presentación como asesor comercial de Grupo MESS, cierre «Quedo atento a sus indicaciones.»). Dos versiones separadas por una línea con tres guiones (---): primero la CORTA recomendada (máximo 60 palabras en correo y 40 en WhatsApp) y después la CON DETALLE (máximo 120 palabras, una línea por cotización: '• Cotización [número] - [equipo o servicio] - [monto con su moneda]'). Una sola pregunta por versión. Es borrador: Javier aprueba el texto exacto antes de enviar. </MESSAGE>",
+        "<OBJECTIONS> Las dos objeciones más probables y cómo contestarlas con métricas (costo de no calibrar, riesgo de auditoría/paro), sin inventar cifras del cliente, en frases naturales de viva voz. </OBJECTIONS>",
+        "<LOG> De dos a tres líneas para SCOT: acción, contacto y siguiente paso, con fechas solo si constan. </LOG>",
     ]
     return "\n".join(L)
 
@@ -2061,8 +2375,10 @@ def render_dashboard():
 
     # --- Dónde actuar hoy ----------------------------------------------
     st.markdown("### Dónde actuar hoy")
+    st.caption("MEDDPICC: letras cubiertas/8 (P = parciales), solo con evidencia del CSV. "
+               "Sin contacto ni notas, varias letras quedan en hueco: eso es lo que hay que averiguar.")
     cols_base = ["Folio", "Cliente", "Descripcion", "Fase", "Monto_USD", "Monto_MXN", "Total_USD_Eq",
-                 "Ponderado", "Cierre_Est", "Dias_Registro", "Alerta", "Siguiente_Paso"]
+                 "Ponderado", "Cierre_Est", "Dias_Registro", "MEDDPICC", "Alerta", "Siguiente_Paso"]
     cols_top = list(cols_base)
     orden = "Ponderado"
     if hay_comision:
@@ -2191,7 +2507,8 @@ def render_dashboard():
     st.markdown("### Detalle completo del pipeline")
     det = df.sort_values("Total_USD_Eq", ascending=False)
     cols_det = ["Folio", "Cliente", "Cuenta", "Descripcion", "Area", "Fase", "Monto_USD", "Monto_MXN",
-                "Total_USD_Eq", "Ponderado", "Cotizacion", "Cierre_Est", "Dias_Registro", "Semaforo", "Alerta"]
+                "Total_USD_Eq", "Ponderado", "Cotizacion", "Cierre_Est", "Dias_Registro", "Semaforo",
+                "MEDDPICC", "Alerta"]
     show_table(det, cols_det)
     totals_caption(det)
     exp = det[cols_det].rename(columns=DISPLAY)
@@ -2279,12 +2596,41 @@ def render_lab():
         contexto = st.text_area("Contexto específico (opcional)", height=110,
                                 placeholder="Ej. Pidió cotización pero hay resistencia por presupuesto o tiempos.")
 
+    # Semáforo MEDDPICC por proyecto (tanda 1): evidencia del CSV + notas del KAM.
+    st.markdown("##### Semáforo MEDDPICC")
+    st.caption("Solo evidencia disponible: sin datos = hueco («no consta»), nunca verde por defecto. "
+               "Captura contacto y contexto arriba para que las letras reflejen lo que ya sabes.")
+    for _, r in sel.iterrows():
+        sem = meddpicc_semaforo(r, contacto, perfil, contexto)
+        cub = sum(1 for s in sem if s["Estado"] == "Cubierto")
+        par = sum(1 for s in sem if s["Estado"] == "Parcial")
+        with st.expander("Proyecto " + str(r["Folio"]) + " · " + str(cub) + "/8 cubiertas · "
+                         + str(par) + " parciales", expanded=len(sel) == 1):
+            st.dataframe(pd.DataFrame(sem), hide_index=True, use_container_width=True)
+
+    # Plantillas reutilizables (tanda 1), llenadas solo con datos que consten.
+    st.markdown("##### Plantilla de mensaje")
+    plantilla_nombre = st.selectbox("Plantilla", list(PLANTILLAS_MENSAJES.keys()),
+                                    key="plantilla_" + cuenta)
+    plantilla_txt = llenar_plantilla(plantilla_nombre, sel.iloc[0], contacto)
+    st.text_area("Borrador de plantilla (editable)", value=plantilla_txt, height=130,
+                 key="plantilla_txt_" + cuenta + "_" + plantilla_nombre)
+    st.caption("Borrador: revisa los [por confirmar] y aprueba el texto exacto antes de enviar.")
+
     if st.button("Generar estrategia de cierre"):
         ctx = {
             "cuenta": cuenta, "folios": ", ".join(folios),
             "descripcion": " | ".join(sel["Descripcion"].astype(str))[:700],
             "usd": usd, "mxn": mxn, "fase": FASES[fase_n], "dias": int(sel["Dias_Registro"].max()),
-            "cierre": cierre_min.strftime("%d/%m/%Y") if pd.notna(cierre_min) else "Sin fecha",
+            "registro": "; ".join([
+                "Proyecto " + str(r["Folio"]) + ": "
+                + (r["Registro"].strftime("%d/%m/%Y") if pd.notna(r["Registro"]) else "fecha no consta en SCOT")
+                for _, r in sel.iterrows()]),
+            "cierre": cierre_min.strftime("%d/%m/%Y") if pd.notna(cierre_min) else "fecha no consta en SCOT",
+            "meddpicc_txt": "\n".join([
+                "Proyecto " + str(r["Folio"]) + ":\n" + meddpicc_texto(r, contacto, perfil, contexto)
+                for _, r in sel.iterrows()]),
+            "plantilla_txt": plantilla_txt,
             "cotizaciones": ", ".join([c for c in sel["Cotizacion"].astype(str) if c]),
             "desglose": desglose,
             "objetivo": objetivo, "canal": canal, "perfil": perfil, "giro": giro, "contexto": contexto,
